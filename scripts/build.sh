@@ -4,7 +4,9 @@ set -e -o pipefail
 # Xcode가 있어도 약관 동의나 설정 전환 없이 같은 도구로 빌드한다.
 [[ -d /Library/Developer/CommandLineTools ]] && export DEVELOPER_DIR=/Library/Developer/CommandLineTools
 cd ${0:A:h}/..
-R=$PWD; B=$R/build; T=$B/test; F=(-swift-version 5 -target arm64-apple-macos14.0 -O)
+# LOCAL_UPDATE_TEST=<폴더>는 이 Mac의 localhost에서 업데이트를 받는 시험용 이전 버전을 그 폴더에 만든다.
+R=$PWD; B=${LOCAL_UPDATE_TEST:-$R/build}; T=$B/test; F=(-swift-version 5 -target arm64-apple-macos14.0 -O)
+[[ -z $LOCAL_UPDATE_TEST ]] || F+=(-D LOCAL_UPDATE_TEST)
 shared=(Sources/Shared/*.swift); kit=(Sources/HelperKit/*.swift); app=(Sources/App/*.swift Sources/Design/*.swift)
 rm -rf $B; mkdir -p $B; touch $B/.metadata_never_index
 # 확장자를 .app으로 두면 Launchpad와 Spotlight에 설치본과 함께 두 개로 보인다. 설치할 때 이름을 바꾼다.
@@ -57,8 +59,13 @@ min=$(for f in openfortivpn libssl.4.dylib libcrypto.4.dylib; do vtool -show-bui
 [[ $min == <14->.* ]] || min=14.0
 plutil -replace LSMinimumSystemVersion -string $min $B/app-payload/Contents/Info.plist
 cp -R $H $B/app-payload/Contents/Resources/Components
+if [[ -n $LOCAL_UPDATE_TEST ]]; then
+  I=$B/app-payload/Contents/Info.plist
+  plutil -replace CFBundleShortVersionString -string 0.6.0 $I; plutil -replace CFBundleVersion -string 6 $I
+  plutil -insert NSAppTransportSecurity -json '{"NSAllowsLocalNetworking":true}' $I
+fi
 codesign -f -s - -o runtime --entitlements scripts/Widget.entitlements $X 2>/dev/null
 codesign -f -s - -o runtime $B/app-payload 2>/dev/null
 
-Tests/run.sh
+[[ -n $LOCAL_UPDATE_TEST ]] || Tests/run.sh
 print "빌드 완료: $B"

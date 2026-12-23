@@ -7,7 +7,7 @@ struct SettingsView: View {
     @State private var username = ""
     @State private var password = ""
     @State private var found: ServerCertificate?
-    @State private var approved = false
+    @State private var trust: CertificateTrust?
     @State private var checking = false
     @State private var message: String?
     @State private var saved = false
@@ -18,7 +18,7 @@ struct SettingsView: View {
         guard let p = model.profile, p.host == trimmedHost, String(p.port) == port else { return nil }
         return p.certificate
     }
-    private var certificate: String? { found != nil ? (approved ? found?.fingerprint : nil) : keptCertificate }
+    private var certificate: String? { trust.map { $0.trusted ? $0.found : nil } ?? keptCertificate }
 
     var body: some View {
         Form {
@@ -27,18 +27,16 @@ struct SettingsView: View {
                 TextField("포트", text: $port).onChange(of: port) { reset() }
             }
             Section("서버 인증서") {
-                if let found {
-                    LabeledContent("이름", value: found.subject)
-                    LabeledContent("SHA-256 지문") { Text(found.display).font(.system(.caption, design: .monospaced)).textSelection(.enabled) }
-                    if let kept = keptCertificate, kept != found.fingerprint {
-                        Text("이전에 등록한 지문과 다릅니다. 이유를 확인하기 전에는 신뢰하지 마세요.").foregroundStyle(.red)
-                    } else if !found.trustedBySystem {
-                        Text("macOS가 확인할 수 없는 인증서입니다. 회사 담당자에게 지문을 확인하는 것이 가장 안전합니다.").foregroundStyle(.secondary)
+                if let trust {
+                    CertificateTrustView(trust: Binding(get: { trust }, set: { self.trust = $0 }), subject: found?.subject ?? "-",
+                                         changed: keptCertificate.map { $0 != trust.found } ?? false)
+                } else if let keptCertificate {
+                    Text("등록한 지문을 사용합니다. 서버의 지문이 다르면 비밀번호를 보내지 않고 접속을 멈춥니다.").foregroundStyle(.secondary)
+                    Button("등록한 지문 복사") {
+                        NSPasteboard.general.clearContents(); NSPasteboard.general.setString(CertificateTrust.display(keptCertificate), forType: .string)
                     }
-                    Toggle("이 지문의 서버를 신뢰합니다", isOn: $approved)
                 } else {
-                    Text(keptCertificate == nil ? "저장하기 전에 서버 인증서를 확인해야 합니다." : "등록한 지문을 사용합니다. 서버의 지문이 다르면 접속하지 않습니다.")
-                        .foregroundStyle(.secondary)
+                    Text("진짜 회사 서버인지 처음 한 번 확인합니다. 가짜 서버에 비밀번호를 보내지 않기 위해서입니다.").foregroundStyle(.secondary)
                 }
                 Button(checking ? "확인 중…" : "서버 인증서 확인") { check() }.disabled(checking || trimmedHost.isEmpty)
             }
@@ -65,7 +63,7 @@ struct SettingsView: View {
         host = model.profile?.host ?? ""; port = model.profile.map { String($0.port) } ?? "443"
         username = model.profile?.username ?? ""; password = ""; reset()
     }
-    private func reset() { found = nil; approved = false; message = nil }
+    private func reset() { found = nil; trust = nil; message = nil }
 
     private func check() {
         let h = trimmedHost, p = port
@@ -75,7 +73,7 @@ struct SettingsView: View {
             checking = false
             guard h == trimmedHost, p == port else { return }
             switch result {
-            case .success(let c): found = c
+            case .success(let c): found = c; trust = .init(found: c.fingerprint, systemTrusted: c.trustedBySystem)
             case .failure(let f): message = f.message; saved = false
             }
         }
@@ -98,5 +96,34 @@ struct SettingsView: View {
             case .certificate: "서버 인증서를 다시 확인하세요."
             }
         } catch { message = (error as? Failure ?? .keychain).message }
+    }
+}
+
+/// 서버의 지문을 보여 주고 받은 지문과 비교한다.
+struct CertificateTrustView: View {
+    @Binding var trust: CertificateTrust
+    let subject: String
+    /// 이전에 등록한 지문과 다른지
+    let changed: Bool
+    @State private var confirming = false
+
+    var body: some View {
+        LabeledContent("이름", value: subject)
+        LabeledContent("서버의 지문") { Text(CertificateTrust.display(trust.found)).font(.system(size: 10, design: .monospaced)).textSelection(.enabled) }
+        if changed { Label("이전에 등록한 지문과 다릅니다. 회사가 인증서를 바꿨는지 먼저 확인하세요.", systemImage: "exclamationmark.triangle.fill").foregroundStyle(.red) }
+        TextField("받은 지문", text: $trust.received, prompt: Text("회사 담당자나 동료에게 받은 지문 붙여넣기"))
+        switch trust.result {
+        case .matched: Label("받은 지문과 같습니다. 저장할 수 있습니다.", systemImage: "checkmark.circle.fill").foregroundStyle(.green)
+        case .mismatched: Label("받은 지문과 다릅니다. 가짜 서버일 수 있어 저장할 수 없습니다.", systemImage: "xmark.octagon.fill").foregroundStyle(.red)
+        case .malformed: Label("SHA-256 지문은 숫자와 A~F로 된 64자입니다.", systemImage: "exclamationmark.triangle").foregroundStyle(.orange)
+        case .system: Label("macOS가 주소와 발급 기관을 확인했습니다. 비교하지 않아도 됩니다.", systemImage: "checkmark.circle.fill").foregroundStyle(.green)
+        case .undecided, .acceptedRisk:
+            Toggle("비교하지 않고 이 서버를 신뢰", isOn: Binding(get: { trust.acceptedRisk }, set: { if $0 { confirming = true } else { trust.acceptedRisk = false } }))
+                .alert("비교하지 않고 신뢰할까요?", isPresented: $confirming) {
+                    Button("신뢰", role: .destructive) { trust.acceptedRisk = true }
+                    Button("취소", role: .cancel) {}
+                } message: { Text("가짜 서버라면 아이디와 비밀번호가 넘어갈 수 있습니다. 공용 와이파이에서는 하지 마세요.") }
+            Text("비교하지 않으면 가짜 서버인지 알 수 없습니다.").font(.caption).foregroundStyle(.secondary)
+        }
     }
 }

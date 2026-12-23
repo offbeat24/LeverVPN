@@ -12,6 +12,7 @@ ok "파일 배치" '[[ -x $D/levervpn-helper && -x $D/levervpn-setup && -x $D/op
 ok "이 빌드와 사용자만 허용" '[[ $(plutil -extract cdhash raw $D/client.json) == $h && $(plutil -extract uid raw $D/client.json) == $(id -u) && $(plutil -extract build raw $D/client.json) == 10 ]]'
 ok "라이선스 고지 포함" '[[ -s $D/LICENSE.openfortivpn && -s $D/LICENSE.OpenSSL-exception && -s $D/LICENSE.openssl ]] && ! grep -q "@" $D/THIRD-PARTY.md'
 ok "위젯 포함과 샌드박스" 'codesign -d --entitlements - $A/Contents/PlugIns/LeverVPNWidget.appex 2>/dev/null | grep -q app-sandbox'
+ok "배포 빌드에 시험용 주소 없음" '! strings -a build/app-payload/Contents/MacOS/LeverVPN build/helper/levervpn-setup | grep -qE "localhost|127\.0\.0\.1|LEVER_TEST" && ! plutil -extract NSAppTransportSecurity raw build/app-payload/Contents/Info.plist >/dev/null 2>&1'
 ok "앱 아이콘 포함" '[[ -s $A/Contents/Resources/AppIcon.icns ]]'
 ok "다른 사용자가 쓸 수 없음" '[[ -z $(find $D -perm +022) ]]'
 ok "임시 폴더 정리" '[[ -z $(ls -A $TOOLS | grep "^\.levervpn") ]]'

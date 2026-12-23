@@ -145,5 +145,16 @@ func testWidget() {
     check(keys.isSubset(of: ["phase", "hasProblem", "configured", "connectedAt", "updatedAt", "token"]), "상태 파일에 접속 정보 없음")
     FileManager.default.createFile(atPath: f.path, contents: Data("{}".utf8)); check(f.read() == nil, "깨진 상태 파일 무시")
 }
-testValidation(); testSession(); testWidget(); testFiles(); testRunner(); testRecovery()
+func testTrust() {
+    let other = String(repeating: "cd", count: 32), shown = CertificateTrust.display(digest)
+    func t(_ received: String = "", system: Bool = false, risk: Bool = false) -> CertificateTrust { .init(found: digest, systemTrusted: system, received: received, acceptedRisk: risk) }
+    check(!t().trusted && t().result == .undecided, "처음에는 신뢰하지 않음")
+    check(t(risk: true).trusted, "비교 없이 신뢰는 따로 확인해야 함"); check(t(system: true).trusted, "macOS가 확인한 인증서")
+    let colons = stride(from: 0, to: 64, by: 2).map { _ in "AB" }.joined(separator: ":")
+    for s in [digest, digest.uppercased(), shown, "  \(shown)\n", colons, "SHA256 Fingerprint=" + colons, "SHA-256: " + digest] { check(t(s).result == .matched, "같은 지문 \(s.prefix(12))") }
+    for s in [other, CertificateTrust.display(other)] { check(!t(s, system: true, risk: true).trusted && t(s).result == .mismatched, "다른 지문은 항상 거부") }
+    for s in ["ab", String(digest.dropLast()), digest + "0", String(repeating: "가", count: 64), String(repeating: "ab", count: 20)] { check(!t(s, system: true, risk: true).trusted && t(s).result == .malformed, "형식이 틀린 지문 거부") }
+    check(t(" \n").result == .undecided, "빈칸은 입력 안 한 것")
+}
+testValidation(); testSession(); testTrust(); testWidget(); testFiles(); testRunner(); testRecovery()
 print("통과 \(passed), 실패 \(failed)"); exit(failed == 0 ? 0 : 1)

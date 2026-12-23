@@ -3,7 +3,12 @@ import Foundation
 
 /// 업데이트를 받는 곳과 믿는 서명 키. 바꿀 때는 여기만 고친다. 키가 비어 있으면 업데이트 기능이 꺼진다.
 enum UpdateConfig {
+    #if LOCAL_UPDATE_TEST
+    /// 이 Mac 안에서만 하는 업데이트 시험용. 배포 빌드에는 들어가지 않는다.
+    static let feed = URL(string: "http://localhost:8123/latest.json")!
+    #else
     static let feed = URL(string: "https://github.com/offbeat24/LeverVPN/releases/latest/download/latest.json")!
+    #endif
     /// scripts/update-key.sh가 만든 Ed25519 공개키(base64)
     static let publicKey = Data(base64Encoded: "xHvZrNIQXgVV3APwTudSjU94pg0OYKdYzn/GzV90BCs=") ?? Data()
 }
