@@ -2,14 +2,15 @@ import SwiftUI
 
 struct SettingsView: View {
     @ObservedObject var model: AppModel
-    @StateObject private var form: SettingsForm
-
-    init(model: AppModel) {
-        self.model = model
-        _form = StateObject(wrappedValue: SettingsForm(profile: model.profile) { [weak model] in try model?.save($0, password: $1) })
-    }
+    /// 말풍선을 닫았다 열어도 입력하던 내용이 남도록 화면 밖에서 들고 있는다.
+    @ObservedObject var form: SettingsForm
 
     var body: some View {
+        // 말풍선 위에 다른 창을 겹치지 않고 그 자리에서 묻는다.
+        if let q = form.question { TrustView(question: q) { form.answer(trust: $0) } } else { fields }
+    }
+
+    private var fields: some View {
         Form {
             Section("VPN 서버") {
                 TextField("주소", text: $form.host)
@@ -32,13 +33,12 @@ struct SettingsView: View {
                 Button(form.saving ? "서버 확인 중…" : "저장") { form.save() }.keyboardShortcut(.defaultAction).disabled(form.saving)
             }
         }
-        .formStyle(.grouped).frame(width: 460, height: 520)
-        .sheet(item: $form.question) { q in TrustSheet(question: q) { form.answer(trust: $0) } }
+        .formStyle(.grouped).scrollContentBackground(.hidden).frame(width: 400, height: 530)
     }
 }
 
 /// 처음 보는 서버일 때 한 번만 묻는다.
-struct TrustSheet: View {
+struct TrustView: View {
     let question: TrustQuestion
     let answer: (Bool) -> Void
     @State var details = false

@@ -55,6 +55,7 @@ ok "설치 실패 시 이전 버전으로 복구" 'until_ "[[ -s $D/last-update.
 rm -f $W/unhealthy $D/last-update.json; root $good 1.5
 ok "앱이 종료될 때까지 교체하지 않음" 'kill -0 $app_pid && [[ $(build $A) == 10 ]]'
 ok "정상 업데이트 설치" 'until_ "[[ -s $D/last-update.json ]]" && [[ $(plutil -extract ok raw $D/last-update.json) == true && $(build $A) == 11 && $(plutil -extract cdhash raw $D/client.json) == $(cdhash $A) ]]'
+ok "업데이트 뒤 이전 위젯을 끝냄" 'grep -q "LeverVPNWidget" $W/pkill'
 ok "설치 뒤 앱 다시 열기" 'until_ "grep -q \"asuser.*sudo -H -u.*env -i HOME=\" $W/launchctl"'
 ok "이전 버전으로 내리기 거부" 'root $good | grep -q levervpn:notNewer'
 until_ '[[ -z $(ls -A $TOOLS | grep "^\.levervpn") ]]'; ok "임시 폴더 정리" '[[ -z $(ls -A $TOOLS | grep "^\.levervpn") ]]'

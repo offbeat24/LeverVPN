@@ -1,6 +1,6 @@
 import Foundation
 
-enum WidgetAction: String { case connect, disconnect }
+enum WidgetAction: String { case connect, disconnect, panel }
 
 /// 앱이 쓰고 위젯이 읽는 상태. 주소, 아이디, 비밀번호는 넣지 않는다.
 struct WidgetState: Codable, Equatable {

@@ -4,11 +4,12 @@ import SwiftUI
 @MainActor final class AppDelegate: NSObject, NSApplicationDelegate {
     private var model: AppModel!
     private var item: NSStatusItem!
-    private var window: NSWindow?
+    private var form: SettingsForm!
+    private let bubble = Bubble()
     private var bridge: WidgetBridge?
     private var pendingURLs: [URL] = []
     private let updates = UpdateController()
-    private var leaving = false
+    private var leaving = false, started = false
 
     func applicationDidFinishLaunching(_ n: Notification) {
         #if TESTING
@@ -18,15 +19,25 @@ import SwiftUI
         selfTest(user: env["LEVER_TEST_USER"]!, image: env["LEVER_TEST_IMAGE"]!)
         #else
         model = AppModel()
+        form = SettingsForm(profile: model.profile) { [weak self] p, password in
+            guard let self else { return }
+            try self.bubble.hold { try self.model.save(p, password: password) }
+        }
+        bubble.busy = { [weak self] in self.map { $0.form.saving || $0.form.question != nil } ?? false }
         item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
         item.button?.target = self; item.button?.action = #selector(clicked)
         item.button?.sendAction(on: [.leftMouseUp, .rightMouseUp])
         bridge = WidgetBridge()
         model.onChange = { [weak self] in self?.refresh() }
         installEditMenu(); refresh()
-        prepare()
-        let urls = pendingURLs; pendingURLs = []; handle(urls)
+        // 메뉴바에 아이콘 자리가 잡힌 뒤에 말풍선을 붙인다.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { MainActor.assumeIsolated { self.start() } }
         #endif
+    }
+
+    private func start() {
+        prepare(); started = true
+        let urls = pendingURLs; pendingURLs = []; handle(urls)
     }
 
     /// 도우미가 이 버전에 맞게 설치돼 있지 않으면 설치를 안내한다.
@@ -110,7 +121,7 @@ import SwiftUI
 
     /// 위젯이 보낸 요청. 앱이 꺼져 있었다면 준비가 끝난 뒤 처리한다.
     func application(_ a: NSApplication, open urls: [URL]) {
-        if item == nil { pendingURLs += urls } else { handle(urls) }
+        if !started { pendingURLs += urls } else { handle(urls) }
     }
 
     private func handle(_ urls: [URL]) {
@@ -118,8 +129,15 @@ import SwiftUI
         guard let url = urls.first, let bridge, let action = WidgetState.action(from: url, token: bridge.token) else { return }
         switch action {
         case .connect: if model.profile == nil { showSettings() } else { model.connect() }
+        case .panel: showPanel()
         case .disconnect: if model.status.phase != .disconnected { model.disconnect() }
         }
+    }
+
+    /// 이미 켜진 앱을 다시 열면 패널을 보여 준다. 아이콘이 가려져 있을 때 쓸 수 있다.
+    func applicationShouldHandleReopen(_ s: NSApplication, hasVisibleWindows: Bool) -> Bool {
+        if started, !bubble.isShown { showPanel() }
+        return false
     }
 
     func applicationWillTerminate(_ n: Notification) { bridge?.appWillQuit() }
@@ -127,6 +145,8 @@ import SwiftUI
     /// 연결이 끊긴 상태에서는 한 번 눌러 연결한다. 그 밖에는 실수로 끊지 않도록 메뉴를 연다.
     @objc private func clicked() {
         let e = NSApp.currentEvent
+        // 말풍선이 열려 있을 때 아이콘을 누르면 닫기만 한다.
+        if bubble.isShown { bubble.close(); return }
         let wantsMenu = e?.type == .rightMouseUp || e?.modifierFlags.contains(.control) == true
         if !wantsMenu, model.status.phase == .disconnected, model.problem == nil, model.profile != nil { model.connect() } else { showMenu() }
     }
@@ -153,7 +173,7 @@ import SwiftUI
         if updates.busy { add("업데이트 확인 중…", nil) }
         else if let v = updates.available?.version { add("\(v)(으)로 업데이트…", #selector(update)) }
         else if updates.enabled { add("업데이트 확인…", #selector(checkUpdate)) }
-        add("설정…", #selector(showSettings), key: ","); if FileManager.default.fileExists(atPath: HelperInfo.directory + "/uninstall.sh") { add("LeverVPN 삭제…", #selector(uninstall)) }
+        add("설정…", #selector(settingsFromMenu), key: ","); if FileManager.default.fileExists(atPath: HelperInfo.directory + "/uninstall.sh") { add("LeverVPN 삭제…", #selector(uninstall)) }
         add("LeverVPN 종료", #selector(quit), key: "q")
         item.menu = menu; item.button?.performClick(nil); item.menu = nil
     }
@@ -161,12 +181,25 @@ import SwiftUI
     @objc private func connect() { model.connect() }
     @objc private func disconnect() { model.disconnect() }
 
-    @objc private func showSettings() {
-        if window == nil {
-            let w = NSWindow(contentViewController: NSHostingController(rootView: SettingsView(model: model)))
-            w.title = "LeverVPN 설정"; w.styleMask = [.titled, .closable]; w.isReleasedWhenClosed = false; w.center(); window = w
-        }
-        NSApp.activate(ignoringOtherApps: true); window?.makeKeyAndOrderFront(nil)
+    /// 메뉴가 완전히 닫힌 다음에 말풍선을 연다.
+    @objc private func settingsFromMenu() { DispatchQueue.main.async { MainActor.assumeIsolated { self.showSettings(fromIcon: true) } } }
+
+    private func showSettings(fromIcon: Bool = false) {
+        form.reopen(model.profile)
+        bubble.show(SettingsView(model: model, form: form), icon: item.button, fromIcon: fromIcon)
+    }
+
+    private func showPanel() {
+        // 확인 창이나 관리자 암호 창이 뜨는 일은 말풍선을 닫은 뒤에 한다.
+        func after(_ a: @escaping () -> Void) -> () -> Void { { [weak self] in self?.bubble.close(); a() } }
+        let actions = PanelView.Actions(
+            connect: { [weak self] in guard let self else { return }; self.bubble.hold { self.model.connect() } },
+            disconnect: { [weak self] in self?.model.disconnect() },
+            settings: { [weak self] in self?.showSettings() },
+            update: after { [weak self] in guard let self else { return }; if self.updates.available == nil { self.checkUpdate() } else { self.update() } },
+            install: after { [weak self] in self?.installHelper() },
+            quit: after { NSApp.terminate(nil) })
+        bubble.show(PanelView(model: model, updates: updates, needsInstall: !Installer.ready, actions: actions), icon: item.button, fromIcon: false)
     }
 
     @objc private func quit() { NSApp.terminate(nil) }
@@ -188,8 +221,8 @@ import SwiftUI
             try model.save(p, password: "a#b 한글")
             print("keychain", try model.store.profile() == p && model.store.password() == "a#b 한글")
         } catch { print("keychain false") }
-        let view = NSHostingView(rootView: SettingsView(model: model))
-        view.frame = NSRect(x: 0, y: 0, width: 460, height: 620)
+        let view = NSHostingView(rootView: SettingsView(model: model, form: .init(profile: model.profile) { _, _ in }))
+        view.frame = NSRect(x: 0, y: 0, width: 400, height: 530)
         var seen: [String] = []
         model.onChange = { [weak self] in
             guard let self else { return }

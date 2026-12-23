@@ -10,11 +10,11 @@ e=($D/openfortivpn-*-source.tar.gz(N)); files=($D/LeverVPN-$v.dmg $D/LeverVPN-$v
 [[ $#e == 1 ]] || stop "먼저 scripts/release.sh를 실행하세요."
 for f in $files; do [[ -s $f ]] || stop "배포 파일이 없습니다: ${f:t}"; done
 [[ -z $(git status --porcelain) ]] || stop "커밋하지 않은 변경이 있습니다."
-[[ $(git rev-parse HEAD) == $(git ls-remote origin refs/heads/main | cut -f1) ]] || stop "GitHub의 코드와 이 폴더의 코드가 다릅니다."
+[[ $1 == --check || $(git rev-parse HEAD) == $(git ls-remote origin refs/heads/main | cut -f1) ]] || stop "GitHub의 코드와 이 폴더의 코드가 다릅니다."
 scripts/check-public.sh
 build/release-tool verify $D/latest.json $D/LeverVPN-$v.zip
 engine=${${e[1]:t}#openfortivpn-}; engine=${engine%-source.tar.gz}
-notes=$(sed "s/@VERSION@/$v/g; s/@ENGINE@/$engine/g" scripts/release-notes.md)
+notes=$(sed "s/@VERSION@/$v/g; s/@ENGINE@/$engine/g" scripts/release-notes.md); notes=${notes//@CHANGES@/$(git log -1 --format=%s)}
 [[ $1 == --check ]] && { print "올릴 준비가 됐습니다: $tag"; print -l ${files:t}; exit }
 gh release view $tag -R $REPO >/dev/null 2>&1 && stop "$tag 릴리스가 이미 있습니다."
 gh release create $tag $files -R $REPO --target $(git rev-parse HEAD) --title "LeverVPN $v" --notes "$notes"

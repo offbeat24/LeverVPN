@@ -33,12 +33,26 @@ MainActor.assumeIsolated {
     f = form(old); failing = true; f.password = "x"; f.save(); ok("저장 실패를 알리고 입력값 유지", !f.saved && f.message == Failure.keychainWrite.message && f.password == "x")
     failing = false; f.save(); ok("다시 저장하면 오류가 사라짐", f.saved && f.message != Failure.keychainWrite.message)
 
+    f = form(old); f.host = "other.example.test"; f.reopen(old); ok("닫았다 열어도 입력하던 내용 유지", f.host == "other.example.test")
+    f = form(old); f.save(); f.reopen(old); ok("바꾼 것이 없으면 새로 열 때 지난 안내를 지움", f.message == nil && f.host == old.host)
+
     // 확인하는 동안 입력칸을 지우거나 다시 그리게 하지 않는다.
     f = form(); fill(f); delayed = true; var changes = 0; let c = f.objectWillChange.sink { changes += 1 }
     f.save(); f.save(); f.save()
     ok("확인 중에 여러 번 눌러도 한 번만 확인", probes == 1 && f.saving)
     hold?(); ok("화면 갱신이 적고 입력값이 그대로", changes <= 5 && f.host == "vpn.example.test" && f.password == "pass" && f.question != nil); c.cancel()
 }
+
+// 말풍선 위치와 닫기
+let screen = CGRect(x: 0, y: 0, width: 1512, height: 982), notch: ClosedRange<CGFloat> = 663...848
+func usable(_ x: CGFloat, y: CGFloat = 949, on: Bool = true, notch n: ClosedRange<CGFloat>? = notch) -> Bool { Bubble.isUsable(icon: .init(x: x, y: y, width: 30, height: 33), onScreen: on, screen: screen, notch: n) }
+ok("보이는 아이콘에는 붙임", usable(1000) && usable(700, notch: nil))
+ok("노치에 가렸거나 화면 밖이면 붙이지 않음", !usable(700) && !usable(640) && !usable(840) && !usable(-40) && !usable(1000, y: -40) && !usable(1000, on: false))
+ok("대신 메뉴바와 노치 아래 가운데", Bubble.fallbackPoint(screen: screen, visible: .init(x: 0, y: 60, width: 1512, height: 889), notchHeight: 32) == .init(x: 756, y: 949)
+   && Bubble.fallbackPoint(screen: screen, visible: screen, notchHeight: 32).y == 950)
+ok("바깥을 누르면 닫음", Bubble.shouldClose(clickAt: 10, heldUntil: 5, busy: false, onIcon: false))
+ok("Keychain 창에 답한 클릭, 확인 중, 아이콘 클릭에는 닫지 않음", !Bubble.shouldClose(clickAt: 5, heldUntil: 6, busy: false, onIcon: false)
+   && !Bubble.shouldClose(clickAt: 10, heldUntil: 5, busy: true, onIcon: false) && !Bubble.shouldClose(clickAt: 10, heldUntil: 5, busy: false, onIcon: true))
 
 // 업데이트 뒤 root의 홈 폴더로 열려도 이 사용자의 Keychain을 찾아야 한다.
 let home = String(cString: getpwuid(getuid())!.pointee.pw_dir)

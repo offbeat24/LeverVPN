@@ -32,6 +32,19 @@ struct StatusView: View {
         case .unknown: (.down, "상태 알 수 없음", "눌러서 연결")
         }
     }
+    /// 오른쪽 위의 작은 설정 버튼. 그림은 작게, 누르는 자리는 28pt로 두고 가운데 스위치와 겹치지 않게 한다.
+    private func gear(_ mono: Bool, _ size: CGSize) -> some View {
+        let u = min(size.width, size.height) / 340
+        return Link(destination: entry.state?.url(.panel) ?? URL(string: "\(WidgetState.scheme)://open")!) {
+            Image(systemName: "gearshape.fill").font(.system(size: 23 * u, weight: .medium))
+                .foregroundStyle(mono ? Color.primary.opacity(0.55) : Color(hex: 0x8d8267, 0.75))
+                .shadow(color: mono ? .clear : .white.opacity(0.6), radius: 0, y: 1.5 * u)
+                .frame(width: 28, height: 28).contentShape(Rectangle())
+        }
+        .buttonStyle(.plain).accessibilityLabel("LeverVPN 패널 열기")
+        .position(x: size.width - 42 * u, y: 42 * u)
+    }
+
     static func clock(_ d: Date) -> String { d.formatted(.dateTime.hour().minute().locale(Locale(identifier: "ko_KR"))) }
 
     var body: some View {
@@ -59,6 +72,7 @@ struct StatusView: View {
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("LeverVPN 스위치, \(l.title)")
         .accessibilityHint(WidgetState.action(for: entry.display) == .disconnect ? "누르면 연결을 해제합니다" : l.detail)
+        .overlay { GeometryReader { g in gear(mono, g.size) } }
         .containerBackground(for: .widget) { PlateBackground(on: l.lever != .down) }
         // 상태 파일이 아직 없으면 요청 값 없이 앱만 연다.
         .widgetURL(entry.state?.url(WidgetState.action(for: entry.display)) ?? URL(string: "\(WidgetState.scheme)://open"))

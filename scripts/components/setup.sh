@@ -63,10 +63,9 @@ cp $C/com.levervpn.helper.plist $JOB; chown root:wheel $JOB; chmod 644 $JOB
 launchctl bootstrap system $JOB || stop "도우미를 등록하지 못했습니다."
 healthy || stop "도우미가 실행되지 않았습니다."
 phase=done
-# 아이콘과 위젯의 옛 그림이 남지 않도록 새 앱을 다시 등록하고 이전 위젯 프로세스를 끝낸다.
-if [[ $swap == 1 ]]; then
-  touch $APP
-  sudo -H -u "#$uid" /System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -f $APP || true
-  pkill -x -U $uid LeverVPNWidget || true
-fi
+# 이전 버전의 위젯 프로세스가 남아 있으면 macOS가 새 위젯 화면을 거부한다.
+# 사용자가 앱을 직접 바꿔 넣은 경우에도 남으므로, 항상 새 앱을 다시 등록하고 위젯 프로세스를 끝낸다.
+[[ $swap == 0 ]] || touch $APP
+sudo -H -u "#$uid" /System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -f $APP || true
+pkill -x -U $uid LeverVPNWidget || true
 print "설치했습니다."

@@ -133,7 +133,7 @@ func testWidget() {
     s.updatedAt = now; s.phase = .disconnected; s.hasProblem = true; check(s.display(now: now) == .problem, "위젯 오류")
     s.configured = false; check(s.display(now: now) == .setup, "위젯 설정 필요")
     check(WidgetState.action(for: .connected(nil)) == .disconnect && WidgetState.action(for: .busy("")) == .disconnect && WidgetState.action(for: .appNotRunning) == .connect && WidgetState.action(for: .unknown) == .connect, "표시와 같은 방향의 요청")
-    for a in [WidgetAction.connect, .disconnect] { check(WidgetState.action(from: s.url(a)!, token: t) == a, "위젯 요청 \(a)") }
+    for a in [WidgetAction.connect, .disconnect, .panel] { check(WidgetState.action(from: s.url(a)!, token: t) == a, "위젯 요청 \(a)") }
     for u in ["levervpn://connect", "levervpn://connect?token=", "levervpn://connect?token=\(digest)", "levervpn://open?token=\(t)", "levervpn://connect/x?token=\(t)",
               "https://connect?token=\(t)", "levervpn://connect?token=\(t)&host=evil", "levervpn:connect?token=\(t)"] {
         check(WidgetState.action(from: URL(string: u)!, token: t) == nil, "잘못된 요청 거부")

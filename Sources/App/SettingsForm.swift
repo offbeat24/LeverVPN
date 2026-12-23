@@ -33,6 +33,12 @@ struct TrustQuestion: Identifiable, Equatable {
 
     var isNew: Bool { current == nil }
 
+    /// 입력하던 내용이 있으면 그대로 두고, 없으면 저장된 내용으로 새로 연다.
+    func reopen(_ p: Profile?) { if !edited, !saving, question == nil { load(p) } }
+    private var edited: Bool {
+        host != current?.host ?? "" || port != current.map { String($0.port) } ?? "443" || username != current?.username ?? "" || !password.isEmpty
+    }
+
     func load(_ p: Profile?) {
         current = p; host = p?.host ?? ""; port = p.map { String($0.port) } ?? "443"; username = p?.username ?? ""; password = ""
         message = nil; saved = false; question = nil; waiting = nil

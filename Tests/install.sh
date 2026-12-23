@@ -8,6 +8,9 @@ setup() { sh -c "$(build/test/update command $1 $2 $TOOLS | sed 's#/usr/sbin/cho
 cp -R $W/new/LeverVPN.app $A; h=$(cdhash $A)
 setup $A $h; rc=$?
 ok "DMG에서 옮긴 앱으로 첫 설치" '[[ $rc == 0 ]] || { cat $W/out; false; }'
+ok "직접 바꿔 넣은 앱을 설치해도 이전 위젯을 끝냄" 'grep -q "LeverVPNWidget" $W/pkill'
+P=build/app-payload/Contents
+ok "앱과 위젯의 버전이 같음" '[[ $(build build/app-payload) == $(build $P/PlugIns/LeverVPNWidget.appex) && $(plutil -extract CFBundleShortVersionString raw $P/Info.plist) == $(plutil -extract CFBundleShortVersionString raw $P/PlugIns/LeverVPNWidget.appex/Contents/Info.plist) ]]'
 ok "파일 배치" '[[ -x $D/levervpn-helper && -x $D/levervpn-setup && -x $D/openfortivpn && -f $D/openssl.cnf && -f $D/uninstall.sh && -f $R/Library/LaunchDaemons/com.levervpn.helper.plist ]]'
 ok "이 빌드와 사용자만 허용" '[[ $(plutil -extract cdhash raw $D/client.json) == $h && $(plutil -extract uid raw $D/client.json) == $(id -u) && $(plutil -extract build raw $D/client.json) == 10 ]]'
 ok "라이선스 고지 포함" '[[ -s $D/LICENSE.openfortivpn && -s $D/LICENSE.OpenSSL-exception && -s $D/LICENSE.openssl ]] && ! grep -q "@" $D/THIRD-PARTY.md'

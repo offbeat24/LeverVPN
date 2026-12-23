@@ -10,8 +10,8 @@ scripts/check-public.sh
 scripts/build.sh
 D=$PWD/dist; rm -rf $D; v=$(scripts/package.sh $D); P=build/app-payload; C=$P/Contents/Resources/Components
 swiftc -swift-version 5 -o build/release-tool Sources/Shared/Update.swift scripts/release-tool/main.swift
-print "새 버전에 서명합니다. Keychain 접근을 물으면 Mac 로그인 암호를 넣고 허용하세요."
-build/release-tool sign $D/LeverVPN-$v.zip $v $(plutil -extract CFBundleVersion raw $P/Contents/Info.plist) $(codesign -dvvv $P 2>&1 | sed -n 's/^CDHash=//p') $(plutil -extract LSMinimumSystemVersion raw $P/Contents/Info.plist) $D/latest.json
+print "새 버전에 서명합니다."
+tool=$(scripts/signing-tool.sh); $tool sign $D/LeverVPN-$v.zip $v $(plutil -extract CFBundleVersion raw $P/Contents/Info.plist) $(codesign -dvvv $P 2>&1 | sed -n 's/^CDHash=//p') $(plutil -extract LSMinimumSystemVersion raw $P/Contents/Info.plist) $D/latest.json
 # GPL: 배포한 openfortivpn과 같은 버전의 소스를 함께 올린다.
 e=$(sed -n 's/^openfortivpn //p' $C/VERSIONS)
 curl -fsSL -o $D/openfortivpn-$e-source.tar.gz https://github.com/adrienverge/openfortivpn/archive/refs/tags/v$e.tar.gz

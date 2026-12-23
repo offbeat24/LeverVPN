@@ -5,7 +5,7 @@ cat > $W/stubs <<S
 chown() { :; }
 launchctl() { print -r -- "\$*" >> $W/launchctl; [[ \$1 == print && ! -e $W/unhealthy ]] && print "state = running"; [[ \$1 != bootout ]]; }
 pgrep() { return 1; }
-pkill() { return 1; }
+pkill() { print -r -- "\$*" >> $W/pkill; return 1; }
 sudo() { :; }
 sleep() { command sleep 0.02; }
 S

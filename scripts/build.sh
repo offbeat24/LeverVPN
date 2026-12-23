@@ -20,7 +20,7 @@ widget=(Sources/Shared/{Model,WidgetState}.swift Sources/Design/SwitchArt.swift)
 swiftc $F -o $B/helper/levervpn-setup Sources/Shared/Update.swift Sources/Setup/main.swift & pids+=$!
 swiftc $F -D TESTING -o $T/setup Sources/Shared/Update.swift Sources/Setup/main.swift & pids+=$!
 swiftc $F -D TESTING -o $T/release-tool Sources/Shared/Update.swift scripts/release-tool/main.swift & pids+=$!
-swiftc $F -o $T/settings $shared Sources/App/{CertificateProbe,KeychainStore,SettingsForm}.swift Tests/settings/main.swift & pids+=$!
+swiftc $F -o $T/settings $shared Sources/App/{AppModel,Bubble,CertificateProbe,HelperClient,Installer,KeychainStore,SettingsForm,UpdateController}.swift Tests/settings/main.swift & pids+=$!
 swiftc $F -o $T/update $shared Sources/App/Installer.swift Tests/update/main.swift & pids+=$!
 swiftc $F -o $T/icon Sources/Design/SwitchArt.swift scripts/icon/main.swift & pids+=$!
 swiftc $F -parse-as-library -application-extension -Xlinker -e -Xlinker _NSExtensionMain -o $X/Contents/MacOS/LeverVPNWidget $widget Sources/Widget/*.swift & pids+=$!
@@ -62,7 +62,7 @@ plutil -replace LSMinimumSystemVersion -string $min $B/app-payload/Contents/Info
 cp -R $H $B/app-payload/Contents/Resources/Components
 if [[ -n $LOCAL_UPDATE_TEST ]]; then
   I=$B/app-payload/Contents/Info.plist
-  plutil -replace CFBundleShortVersionString -string 0.6.2 $I; plutil -replace CFBundleVersion -string 8 $I
+  for f in $I $X/Contents/Info.plist; do plutil -replace CFBundleShortVersionString -string 0.6.2 $f; plutil -replace CFBundleVersion -string 8 $f; done
   plutil -insert NSAppTransportSecurity -json '{"NSAllowsLocalNetworking":true}' $I
 fi
 codesign -f -s - -o runtime --entitlements scripts/Widget.entitlements $X 2>/dev/null

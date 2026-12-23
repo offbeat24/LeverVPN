@@ -1,9 +1,9 @@
 import AppKit
 
 /// 하루에 한 번 새 버전을 확인하고, 사용자가 누르면 내려받아 설치한다.
-@MainActor final class UpdateController {
-    private(set) var available: UpdateInfo?
-    private(set) var busy = false
+@MainActor final class UpdateController: ObservableObject {
+    @Published private(set) var available: UpdateInfo?
+    @Published private(set) var busy = false
     var onChange: () -> Void = {}
     var enabled: Bool { !UpdateConfig.publicKey.isEmpty }
     private var envelope = Data(), timer: Timer?
