@@ -5,7 +5,7 @@ import Foundation
 enum UpdateConfig {
     static let feed = URL(string: "https://github.com/offbeat24/LeverVPN/releases/latest/download/latest.json")!
     /// scripts/update-key.sh가 만든 Ed25519 공개키(base64)
-    static let publicKey = Data(base64Encoded: "") ?? Data()
+    static let publicKey = Data(base64Encoded: "xHvZrNIQXgVV3APwTudSjU94pg0OYKdYzn/GzV90BCs=") ?? Data()
 }
 
 /// 서명된 새 버전 정보
