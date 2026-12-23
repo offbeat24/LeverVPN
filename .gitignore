@@ -1,0 +1,14 @@
+# 비밀값이 들어 있을 수 있는 파일
+*.conf
+*.sconf
+*.log
+.env*
+*.pem
+*.key
+*.p12
+# 산출물
+/build/
+.DS_Store
+dist/
+public/
+.private-words
