@@ -229,6 +229,7 @@ import SwiftUI
     }
 }
 
+LaunchEnvironment.repair()
 let delegate = MainActor.assumeIsolated { AppDelegate() }
 MainActor.assumeIsolated {
     NSApplication.shared.delegate = delegate

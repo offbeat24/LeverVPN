@@ -5,6 +5,10 @@ import Security
 
 struct ServerCertificate: Equatable {
     let fingerprint: String, subject: String, trustedBySystem: Bool
+    var display: String {
+        let g = stride(from: 0, to: fingerprint.count, by: 4).map { fingerprint.dropFirst($0).prefix(4).uppercased() }
+        return g.prefix(8).joined(separator: " ") + "\n" + g.dropFirst(8).joined(separator: " ")
+    }
 }
 
 /// 서버 인증서만 읽고 연결을 거부한다. 계정 정보는 보내지 않는다.

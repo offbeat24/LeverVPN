@@ -5,7 +5,7 @@ enum Phase: String, Codable { case disconnected, connecting, connected, disconne
 enum Failure: String, Codable, CaseIterable, Error {
     case invalidInput, certificateMismatch, authentication, tunnelDenied, allocation
     case dnsLookup, unreachable, tls, ppp, timeout
-    case lostConnection, engineStopped, otherVPN, helperUnavailable, installation, keychain
+    case lostConnection, engineStopped, otherVPN, helperUnavailable, installation, keychain, keychainWrite
 }
 
 struct VPNStatus: Codable, Equatable {

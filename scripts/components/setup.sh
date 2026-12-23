@@ -24,7 +24,8 @@ finish() {
   fi
   if [[ -n $pid ]]; then
     [[ $rc == 0 ]] && result true "" || result false $why
-    launchctl asuser $uid sudo -u "#$uid" open $APP
+    # root의 HOME이 넘어가면 앱이 사용자의 Keychain을 찾지 못하므로 새 환경으로 연다.
+    launchctl asuser $uid sudo -H -u "#$uid" /bin/sh -c 'exec /usr/bin/env -i HOME="$HOME" USER="$USER" LOGNAME="$LOGNAME" PATH=/usr/bin:/bin:/usr/sbin:/sbin /usr/bin/open "$1"' sh $APP
   fi
   [[ $STAGE == $TOOLS/.levervpn.* ]] && rm -rf $STAGE
   exit $rc
@@ -65,7 +66,7 @@ phase=done
 # 아이콘과 위젯의 옛 그림이 남지 않도록 새 앱을 다시 등록하고 이전 위젯 프로세스를 끝낸다.
 if [[ $swap == 1 ]]; then
   touch $APP
-  sudo -u "#$uid" /System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -f $APP || true
+  sudo -H -u "#$uid" /System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -f $APP || true
   pkill -x -U $uid LeverVPNWidget || true
 fi
 print "설치했습니다."

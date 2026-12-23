@@ -3,6 +3,15 @@ import Security
 
 struct Profile: Codable, Equatable { var host: String, port: Int, username: String, certificate: String }
 
+/// 앱이 다른 사용자의 환경으로 열리면 Keychain과 설정을 엉뚱한 폴더에서 찾는다. 항상 실제 사용자의 홈 폴더를 쓰게 한다.
+enum LaunchEnvironment {
+    static func repair() {
+        for k in ["SUDO_USER", "SUDO_UID", "SUDO_GID", "SUDO_COMMAND", "SUDO_HOME", "CFFIXED_USER_HOME"] { unsetenv(k) }
+        guard let p = getpwuid(getuid()), let d = p.pointee.pw_dir else { return }
+        setenv("HOME", d, 1)
+    }
+}
+
 /// 주소와 아이디도 설정 파일에 남기지 않도록 비밀번호와 함께 로그인 Keychain에 둔다.
 struct KeychainStore {
     var service = "com.levervpn.app"
@@ -22,9 +31,10 @@ struct KeychainStore {
     private func write(_ account: String, _ data: Data) throws {
         let s = SecItemUpdate(query(account) as CFDictionary, [kSecValueData as String: data] as CFDictionary)
         if s == errSecSuccess { return }
-        guard s == errSecItemNotFound else { throw Failure.keychain }
+        // 이전 버전이 만든 항목을 바꿀 수 없으면 사용자가 새로 입력한 값으로 교체한다.
+        if s != errSecItemNotFound { guard s != errSecUserCanceled, SecItemDelete(query(account) as CFDictionary) == errSecSuccess else { throw Failure.keychainWrite } }
         var q = query(account); q[kSecValueData as String] = data; q[kSecAttrLabel as String] = "LeverVPN"
-        guard SecItemAdd(q as CFDictionary, nil) == errSecSuccess else { throw Failure.keychain }
+        guard SecItemAdd(q as CFDictionary, nil) == errSecSuccess else { throw Failure.keychainWrite }
     }
 
     func profile() throws -> Profile? { try read("profile").flatMap { try? JSONDecoder().decode(Profile.self, from: $0) } }

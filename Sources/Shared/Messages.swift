@@ -4,7 +4,7 @@ extension Failure {
     var message: String {
         switch self {
         case .invalidInput: "저장된 접속 정보가 올바르지 않습니다. 설정을 확인하세요."
-        case .certificateMismatch: "서버 인증서가 등록한 것과 다릅니다. 접속하지 않았습니다."
+        case .certificateMismatch: "서버 인증서가 등록한 것과 달라 접속하지 않았습니다. 비밀번호는 보내지 않았습니다. 회사가 인증서를 바꿨는지 확인한 뒤 설정에서 다시 저장하세요."
         case .authentication: "서버가 로그인을 거부했습니다. 아이디와 비밀번호를 확인하세요."
         case .tunnelDenied: "서버가 터널 연결을 허용하지 않았습니다."
         case .allocation: "서버가 VPN 연결을 내주지 않았습니다. 다른 기기의 연결이나 권한을 확인하세요."
@@ -18,7 +18,8 @@ extension Failure {
         case .otherVPN: "다른 VPN 연결이 켜져 있습니다. 먼저 끊어 주세요."
         case .helperUnavailable: "LeverVPN 도우미와 통신할 수 없습니다. 설치를 확인하세요."
         case .installation: "LeverVPN 도우미 설치가 올바르지 않습니다. 다시 설치하세요."
-        case .keychain: "Keychain에서 접속 정보를 읽지 못했습니다."
+        case .keychain: "저장된 접속 정보를 읽지 못했습니다. LeverVPN을 종료했다가 다시 열고 Keychain 접근을 허용하세요. 계속되면 설정에서 다시 입력해 저장하세요."
+        case .keychainWrite: "Keychain에 저장하지 못했습니다. LeverVPN을 종료했다가 다시 연 뒤 저장하세요."
         }
     }
 }

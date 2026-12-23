@@ -8,5 +8,6 @@ Tests/engine.sh > $W/3 2>&1 & c=$!
 Tests/install.sh > $W/4 2>&1 & d=$!
 { $T/widget $T 2>&1 && print "통과 위젯 화면 그리기" } > $W/5 & e=$!
 Tests/update.sh > $W/6 2>&1 & f=$!
-bad=0; for p in $a $b $c $d $e $f; do wait $p || bad=1; done
-cat $W/[1-6]; exit $bad
+$T/settings com.levervpn.test.settings.$$ > $W/7 2>&1 & g=$!
+bad=0; for p in $a $b $c $d $e $f $g; do wait $p || bad=1; done
+cat $W/[1-7]; exit $bad

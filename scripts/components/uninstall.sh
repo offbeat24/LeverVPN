@@ -9,5 +9,5 @@ pgrep -x LeverVPN >/dev/null && { print -u2 "LeverVPN을 종료한 뒤 다시 �
 launchctl bootout system/com.levervpn.helper 2>/dev/null && sleep 1
 rm -rf /Library/PrivilegedHelperTools/com.levervpn /Applications/LeverVPN.app /var/run/com.levervpn
 rm -f /Library/LaunchDaemons/com.levervpn.helper.plist
-sudo -u "#$uid" /bin/sh -c 'rm -f ~/"Library/Application Support/LeverVPN/widget.json"; rmdir ~/"Library/Application Support/LeverVPN" 2>/dev/null'
+sudo -H -u "#$uid" /bin/sh -c 'rm -f ~/"Library/Application Support/LeverVPN/widget.json"; rmdir ~/"Library/Application Support/LeverVPN" 2>/dev/null'
 print "삭제했습니다."
