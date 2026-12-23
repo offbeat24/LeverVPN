@@ -12,6 +12,15 @@ enum LaunchEnvironment {
     }
 }
 
+/// 잠깐 Keychain 창이 뜨지 않게 한다. 자리를 비운 사이 자동으로 다시 연결할 때 쓴다.
+enum KeychainPrompt {
+    static func without<T>(_ body: () throws -> T) rethrows -> T {
+        SecKeychainSetUserInteractionAllowed(false)
+        defer { SecKeychainSetUserInteractionAllowed(true) }
+        return try body()
+    }
+}
+
 /// 주소와 아이디도 설정 파일에 남기지 않도록 비밀번호와 함께 로그인 Keychain에 둔다.
 struct KeychainStore {
     var service = "com.levervpn.app"

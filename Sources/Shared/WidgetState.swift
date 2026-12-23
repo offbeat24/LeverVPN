@@ -8,6 +8,7 @@ struct WidgetState: Codable, Equatable {
     var hasProblem = false
     var configured = false
     var connectedAt: Date?
+    var reconnecting: Bool?
     var updatedAt: Date
     /// 다른 앱이나 웹페이지가 위젯인 척 요청하지 못하게 하는 값. 이 파일은 사용자 본인만 읽을 수 있다.
     var token: String
@@ -24,7 +25,7 @@ struct WidgetState: Codable, Equatable {
         if !(-60...Self.staleAfter).contains(now.timeIntervalSince(updatedAt)) { return .unknown }
         return switch phase {
         case .connected: .connected(connectedAt)
-        case .connecting: .busy("연결 중…")
+        case .connecting: .busy(reconnecting == true ? "다시 연결 중…" : "연결 중…")
         case .disconnecting: .busy("해제 중…")
         case .disconnected: hasProblem ? .problem : .disconnected
         }

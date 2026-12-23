@@ -1,7 +1,7 @@
 import Foundation
 
 /// 도우미와의 통신. 콜백은 모두 메인 스레드에서 부른다.
-final class HelperClient: NSObject, HelperClientProtocol {
+class HelperClient: NSObject, HelperClientProtocol {
     var onStatus: (VPNStatus) -> Void = { _ in }
     var onLost: () -> Void = {}
     private let service: String, options: NSXPCConnection.Options

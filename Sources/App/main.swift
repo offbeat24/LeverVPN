@@ -20,10 +20,8 @@ import SwiftUI
         #else
         model = AppModel()
         form = SettingsForm(profile: model.profile) { [weak self] p, password in
-            guard let self else { return }
-            try self.bubble.hold { try self.model.save(p, password: password) }
+            try self?.model.save(p, password: password)
         }
-        bubble.busy = { [weak self] in self.map { $0.form.saving || $0.form.question != nil } ?? false }
         item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
         item.button?.target = self; item.button?.action = #selector(clicked)
         item.button?.sendAction(on: [.leftMouseUp, .rightMouseUp])
@@ -98,16 +96,15 @@ import SwiftUI
     private func ask(_ title: String, _ text: String, _ ok: String) -> Bool {
         let a = NSAlert(); a.messageText = title; a.informativeText = text
         a.addButton(withTitle: ok); a.addButton(withTitle: "취소")
-        NSApp.activate(ignoringOtherApps: true)
-        return a.runModal() == .alertFirstButtonReturn
+        return run(a) == .alertFirstButtonReturn
     }
     private func tell(_ title: String, _ text: String) {
         let a = NSAlert(); a.messageText = title; a.informativeText = text
-        NSApp.activate(ignoringOtherApps: true); a.runModal()
+        _ = run(a)
     }
 
     private func refresh() {
-        let icon: MenuBarIcon.Kind = switch model.status.phase {
+        let icon: MenuBarIcon.Kind = switch model.phase {
         case .connected: .lever(.up)
         case .connecting, .disconnecting: .lever(.middle)
         case .disconnected: model.problem == nil ? .lever(.down) : .alert
@@ -131,34 +128,32 @@ import SwiftUI
         switch action {
         case .connect: if model.profile == nil { showSettings() } else { model.connect() }
         case .panel: showPanel()
-        case .disconnect: if [.connected, .connecting].contains(model.status.phase) { model.disconnect() }
+        case .disconnect: if [.connected, .connecting].contains(model.phase) { model.disconnect() }
         }
     }
 
     /// 이미 켜진 앱을 다시 열면 패널을 보여 준다. 아이콘이 가려져 있을 때 쓸 수 있다.
     func applicationShouldHandleReopen(_ s: NSApplication, hasVisibleWindows: Bool) -> Bool {
-        if started, !bubble.isShown { showPanel() }
+        if started { showPanel() }
         return false
     }
 
     func applicationWillTerminate(_ n: Notification) { bridge?.appWillQuit() }
 
     private func iconClick(_ clicks: Int) -> IconClick {
-        .action(phase: model.status.phase, configured: model.profile != nil, installed: Installer.ready, clicks: clicks)
+        .action(phase: model.phase, configured: model.profile != nil, installed: Installer.ready, clicks: clicks)
     }
 
     /// 왼쪽 클릭은 스위치처럼 켜고 끈다. 오른쪽 클릭은 메뉴를 연다.
     @objc private func clicked() {
         let e = NSApp.currentEvent
-        // 말풍선이 열려 있을 때 아이콘을 누르면 닫기만 한다.
-        if bubble.isShown { bubble.close(); return }
         let wantsMenu = e?.type == .rightMouseUp || e?.modifierFlags.contains(.control) == true
         if wantsMenu { return showMenu() }
         switch iconClick(e?.clickCount ?? 1) {
         case .connect:
             model.connect()
             // Keychain처럼 바로 실패하면 원인을 보여 준다.
-            if model.status.phase == .disconnected, model.problem != nil { showMenu() }
+            if model.phase == .disconnected, model.problem != nil { showMenu() }
         case .settings: showSettings(fromIcon: true)
         case .disconnect: model.disconnect()
         case .menu: showMenu()
@@ -177,7 +172,7 @@ import SwiftUI
         if model.status.serverDNSIgnored { add("서버가 준 DNS는 적용하지 않았습니다", nil) }
         if model.status.routesIncomplete { add("일부 사내 경로를 추가하지 못했습니다", nil) }
         menu.addItem(.separator())
-        switch model.status.phase {
+        switch model.phase {
         case .disconnected: add(model.problem == nil ? "연결" : "다시 연결", model.profile == nil ? nil : #selector(connect))
         case .connecting: add("연결 취소", #selector(disconnect))
         case .connected: add("연결 해제", #selector(disconnect))
@@ -200,21 +195,32 @@ import SwiftUI
     @objc private func settingsFromMenu() { DispatchQueue.main.async { MainActor.assumeIsolated { self.showSettings(fromIcon: true) } } }
 
     private func showSettings(fromIcon: Bool = false) {
+        if bubble.shown == .settings { return bubble.focus() }
         form.reopen(model.profile)
-        bubble.show(SettingsView(model: model, form: form), icon: item.button, fromIcon: fromIcon)
+        bubble.show(.settings, SettingsView(model: model, form: form) { [weak self] in self?.bubble.close() }, icon: item.button, fromIcon: fromIcon)
     }
 
     private func showPanel() {
-        // 확인 창이나 관리자 암호 창이 뜨는 일은 말풍선을 닫은 뒤에 한다.
-        func after(_ a: @escaping () -> Void) -> () -> Void { { [weak self] in self?.bubble.close(); a() } }
+        // 이미 열려 있으면 앞으로 가져오기만 한다. 설정을 입력하는 중에 화면을 바꾸지 않는다.
+        if bubble.shown != nil { return bubble.focus() }
         let actions = PanelView.Actions(
-            connect: { [weak self] in guard let self else { return }; self.bubble.hold { self.model.connect() } },
+            connect: { [weak self] in self?.model.connect() },
             disconnect: { [weak self] in self?.model.disconnect() },
             settings: { [weak self] in self?.showSettings() },
-            update: after { [weak self] in guard let self else { return }; if self.updates.available == nil { self.checkUpdate() } else { self.update() } },
-            install: after { [weak self] in self?.installHelper() },
-            quit: after { NSApp.terminate(nil) })
-        bubble.show(PanelView(model: model, updates: updates, needsInstall: !Installer.ready, actions: actions), icon: item.button, fromIcon: false)
+            update: { [weak self] in guard let self else { return }; if self.updates.available == nil { self.checkUpdate() } else { self.update() } },
+            install: { [weak self] in self?.installHelper() },
+            quit: { NSApp.terminate(nil) },
+            close: { [weak self] in self?.bubble.close() })
+        bubble.show(.panel, PanelView(model: model, updates: updates, needsInstall: !Installer.ready, actions: actions), icon: item.button, fromIcon: false)
+    }
+
+    /// 말풍선은 확인 창보다 앞에 뜨므로, 묻는 동안 잠시 치우고 끝나면 다시 연다. 입력하던 내용은 form에 남는다.
+    private func run(_ a: NSAlert) -> NSApplication.ModalResponse {
+        let back = bubble.shown
+        bubble.close(); NSApp.activate(ignoringOtherApps: true)
+        let r = a.runModal()
+        switch back { case .settings: showSettings(); case .panel: showPanel(); case nil: break }
+        return r
     }
 
     @objc private func quit() { NSApp.terminate(nil) }
@@ -223,9 +229,8 @@ import SwiftUI
         guard !leaving, model.status.phase != .disconnected else { return .terminateNow }
         let a = NSAlert(); a.messageText = "LeverVPN을 종료할까요?"; a.informativeText = "종료하면 VPN 연결도 끊깁니다."
         a.addButton(withTitle: "연결 끊고 종료"); a.addButton(withTitle: "취소")
-        NSApp.activate(ignoringOtherApps: true)
         // 앱이 끝나면 도우미가 연결을 정리한다.
-        return a.runModal() == .alertFirstButtonReturn ? .terminateNow : .terminateCancel
+        return run(a) == .alertFirstButtonReturn ? .terminateNow : .terminateCancel
     }
 
     #if TESTING
@@ -237,7 +242,7 @@ import SwiftUI
             print("keychain", try model.store.profile() == p && model.store.password() == "a#b 한글")
         } catch { print("keychain false") }
         let view = NSHostingView(rootView: SettingsView(model: model, form: .init(profile: model.profile) { _, _ in }))
-        view.frame = NSRect(x: 0, y: 0, width: 400, height: 530)
+        view.frame = NSRect(x: 0, y: 0, width: 400, height: 570)
         var seen: [String] = []
         model.onChange = { [weak self] in
             guard let self else { return }

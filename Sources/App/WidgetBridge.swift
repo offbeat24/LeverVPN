@@ -18,7 +18,7 @@ import WidgetKit
 
     func update(_ model: AppModel) {
         var s = last
-        s.phase = model.status.phase; s.hasProblem = model.problem != nil
+        s.phase = model.phase; s.reconnecting = model.reconnecting; s.hasProblem = model.problem != nil
         s.configured = model.profile != nil; s.connectedAt = model.status.connectedAt
         s.updatedAt = Date()
         last = s; publish()

@@ -2,23 +2,20 @@ import AppKit
 import SwiftUI
 
 /// 메뉴바 아이콘에서 나오는 말풍선. 아이콘이 가려져 있으면 화면 위쪽 가운데에 띄운다.
+/// 바깥을 눌러도 닫지 않는다. 닫기 버튼이나 Esc로만 닫는다.
 @MainActor final class Bubble: NSObject, NSPopoverDelegate {
+    enum Screen { case panel, settings }
     private var popover = NSPopover()
     private var anchor: NSPanel?
-    private var monitor: Any?
-    /// 이 시각까지 일어난 클릭은 Keychain 창에 답한 것이므로 말풍선을 닫지 않는다.
-    private var heldUntil: TimeInterval = 0
-    /// 서버를 확인하거나 신뢰할지 묻는 동안에는 바깥을 눌러도 닫지 않는다.
-    var busy: () -> Bool = { false }
-    var isShown: Bool { popover.isShown }
+    private var screen: Screen?
+    /// 지금 열려 있는 화면
+    var shown: Screen? { popover.isShown ? screen : nil }
 
     /// fromIcon은 방금 아이콘을 눌러서 연 경우다. 그때는 아이콘이 보이는 것이 확실하다.
-    func show<V: View>(_ view: V, icon: NSStatusBarButton?, fromIcon: Bool) {
-        popover.close(); stopMonitor()
+    func show<V: View>(_ s: Screen, _ view: V, icon: NSStatusBarButton?, fromIcon: Bool) {
+        popover.close()
         // 닫힘 알림은 늦게 올 수 있으므로 매번 새로 만들어 이전 것과 구분한다.
-        popover = NSPopover(); popover.delegate = self
-        // 자동으로 닫히게 두면 Keychain 창이 뜰 때도 닫히므로, 바깥 클릭을 직접 보고 닫는다.
-        popover.behavior = .applicationDefined
+        popover = NSPopover(); popover.delegate = self; popover.behavior = .applicationDefined; screen = s
         let host = NSHostingController(rootView: view.onExitCommand { [weak self] in self?.close() })
         host.sizingOptions = .preferredContentSize
         popover.contentViewController = host
@@ -29,32 +26,13 @@ import SwiftUI
             popover.show(relativeTo: v.bounds, of: v, preferredEdge: .minY)
         }
         host.view.window?.makeKey()
-        monitor = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) { [weak self, weak icon] e in
-            let time = e.timestamp, point = NSEvent.mouseLocation
-            MainActor.assumeIsolated {
-                guard let self else { return }
-                let onIcon = icon?.window?.frame.contains(point) ?? false
-                if Self.shouldClose(clickAt: time, heldUntil: self.heldUntil, busy: self.busy(), onIcon: onIcon) { self.close() }
-            }
-        }
     }
 
     func close() { popover.close() }
-
-    /// Keychain 창이 뜰 수 있는 일을 하는 동안 말풍선을 그대로 둔다.
-    func hold<T>(_ body: () throws -> T) rethrows -> T {
-        defer { heldUntil = ProcessInfo.processInfo.systemUptime }
-        return try body()
-    }
+    func focus() { NSApp.activate(ignoringOtherApps: true); popover.contentViewController?.view.window?.makeKeyAndOrderFront(nil) }
 
     func popoverDidClose(_ n: Notification) {
-        guard n.object as? NSPopover === popover else { return }
-        stopMonitor(); anchor?.orderOut(nil)
-    }
-    private func stopMonitor() { if let monitor { NSEvent.removeMonitor(monitor) }; monitor = nil }
-
-    nonisolated static func shouldClose(clickAt t: TimeInterval, heldUntil: TimeInterval, busy: Bool, onIcon: Bool) -> Bool {
-        t > heldUntil && !busy && !onIcon
+        if n.object as? NSPopover === popover { anchor?.orderOut(nil) }
     }
 
     /// 아이콘이 화면 안에 있고 노치와 겹치지 않는지
@@ -90,9 +68,22 @@ import SwiftUI
     }
 }
 
+struct BubbleHeader: View {
+    let title: String
+    let close: () -> Void
+    var body: some View {
+        HStack {
+            Text(title).font(.headline)
+            Spacer()
+            Button(action: close) { Image(systemName: "xmark.circle.fill").font(.title2).foregroundStyle(.secondary) }
+                .buttonStyle(.plain).help("닫기 (Esc)").accessibilityLabel("닫기")
+        }
+    }
+}
+
 /// 아이콘이 가려져 있어도 쓸 수 있는 작은 패널
 struct PanelView: View {
-    struct Actions { var connect, disconnect, settings, update, install, quit: () -> Void }
+    struct Actions { var connect, disconnect, settings, update, install, quit, close: () -> Void }
     @ObservedObject var model: AppModel
     @ObservedObject var updates: UpdateController
     var needsInstall = false
@@ -100,14 +91,14 @@ struct PanelView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
+            BubbleHeader(title: "LeverVPN", close: actions.close)
             VStack(alignment: .leading, spacing: 3) {
-                Text("LeverVPN").font(.caption).foregroundStyle(.secondary)
                 Text(model.title).font(.title3.bold())
                 if let t = model.status.connectedAt { Text(t.formatted(date: .omitted, time: .shortened) + "부터").font(.callout).foregroundStyle(.secondary) }
                 if let p = model.problem { Text(p).font(.callout).foregroundStyle(.red).fixedSize(horizontal: false, vertical: true) }
             }
             if needsInstall { main("도우미 설치…", actions.install) } else {
-                switch model.status.phase {
+                switch model.phase {
                 case .disconnected:
                     if model.profile == nil { main("접속 정보 입력", actions.settings) } else { main(model.problem == nil ? "연결" : "다시 연결", actions.connect) }
                 case .connecting: main("연결 취소", actions.disconnect)

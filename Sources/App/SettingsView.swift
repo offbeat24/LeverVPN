@@ -4,6 +4,7 @@ struct SettingsView: View {
     @ObservedObject var model: AppModel
     /// 말풍선을 닫았다 열어도 입력하던 내용이 남도록 화면 밖에서 들고 있는다.
     @ObservedObject var form: SettingsForm
+    var close: () -> Void = {}
 
     var body: some View {
         // 말풍선 위에 다른 창을 겹치지 않고 그 자리에서 묻는다.
@@ -11,6 +12,14 @@ struct SettingsView: View {
     }
 
     private var fields: some View {
+        VStack(spacing: 0) {
+            BubbleHeader(title: "LeverVPN 설정", close: close)
+                .padding(.horizontal, 20).padding(.top, 16)
+            inputs
+        }
+    }
+
+    private var inputs: some View {
         Form {
             Section("VPN 서버") {
                 TextField("주소", text: $form.host)
@@ -25,6 +34,7 @@ struct SettingsView: View {
                 Toggle("연결 중 자동 잠자기 막기", isOn: $model.preventIdleSleep)
                 Text("화면 꺼짐과 잠금은 막지 않습니다. 덮개를 닫으면 잠자기로 끊깁니다.").font(.caption).foregroundStyle(.secondary)
             }
+            ReconnectSection(schedule: $model.schedule)
             // 문구가 바뀌어도 창의 배치가 움직이지 않게 자리를 항상 둔다.
             Text(form.message ?? " ").foregroundStyle(form.saved ? Color.secondary : Color.red).lineLimit(2, reservesSpace: true)
             HStack {
@@ -33,7 +43,7 @@ struct SettingsView: View {
                 Button(form.saving ? "서버 확인 중…" : "저장") { form.save() }.keyboardShortcut(.defaultAction).disabled(form.saving)
             }
         }
-        .formStyle(.grouped).scrollContentBackground(.hidden).frame(width: 400, height: 530)
+        .formStyle(.grouped).scrollContentBackground(.hidden).frame(width: 400, height: min(model.schedule.enabled ? 765 : 625, (NSScreen.main?.visibleFrame.height ?? 900) - 90))
     }
 }
 

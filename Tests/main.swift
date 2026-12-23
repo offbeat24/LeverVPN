@@ -142,7 +142,7 @@ func testWidget() {
     check(f.write(s) && f.write(s) && f.read()?.token == t, "상태 파일 쓰기와 읽기")
     var st = stat(); stat(f.path, &st); check(st.st_mode & 0o777 == 0o600, "상태 파일 권한")
     let keys = Set((try! JSONSerialization.jsonObject(with: FileManager.default.contents(atPath: f.path)!) as! [String: Any]).keys)
-    check(keys.isSubset(of: ["phase", "hasProblem", "configured", "connectedAt", "updatedAt", "token"]), "상태 파일에 접속 정보 없음")
+    check(keys.isSubset(of: ["phase", "hasProblem", "configured", "connectedAt", "reconnecting", "updatedAt", "token"]), "상태 파일에 접속 정보 없음")
     FileManager.default.createFile(atPath: f.path, contents: Data("{}".utf8)); check(f.read() == nil, "깨진 상태 파일 무시")
 }
 testValidation(); testSession(); testWidget(); testFiles(); testRunner(); testRecovery()

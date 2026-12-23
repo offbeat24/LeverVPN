@@ -11,5 +11,6 @@ Tests/update.sh > $W/6 2>&1 & f=$!
 $T/settings com.levervpn.test.settings.$$ > $W/7 2>&1 & g=$!
 # 배포 스크립트는 공개 저장소에 넣지 않는다.
 { [[ ! -f Tests/deploy.sh ]] || Tests/deploy.sh } > $W/8 2>&1 & h=$!
-bad=0; for p in $a $b $c $d $e $f $g $h; do wait $p || bad=1; done
-cat $W/[1-8]; exit $bad
+$T/reconnect com.levervpn.test.reconnect.$$ > $W/9 2>&1 & i=$!
+bad=0; for p in $a $b $c $d $e $f $g $h $i; do wait $p || bad=1; done
+cat $W/[1-9]; exit $bad
