@@ -114,8 +114,9 @@ import SwiftUI
         }
         let text = "LeverVPN: " + model.title
         item.button?.image = MenuBarIcon.image(icon, description: text)
-        item.button?.toolTip = [text, model.problem].compactMap { $0 }.joined(separator: "\n")
-        item.button?.setAccessibilityLabel(text)
+        let hint = iconClick(1).hint
+        item.button?.toolTip = [text, model.problem, hint + ". 오른쪽 클릭하면 메뉴가 나옵니다"].compactMap { $0 }.joined(separator: "\n")
+        item.button?.setAccessibilityLabel(text); item.button?.setAccessibilityHelp(hint)
         bridge?.update(model)
     }
 
@@ -130,7 +131,7 @@ import SwiftUI
         switch action {
         case .connect: if model.profile == nil { showSettings() } else { model.connect() }
         case .panel: showPanel()
-        case .disconnect: if model.status.phase != .disconnected { model.disconnect() }
+        case .disconnect: if [.connected, .connecting].contains(model.status.phase) { model.disconnect() }
         }
     }
 
@@ -142,13 +143,27 @@ import SwiftUI
 
     func applicationWillTerminate(_ n: Notification) { bridge?.appWillQuit() }
 
-    /// 연결이 끊긴 상태에서는 한 번 눌러 연결한다. 그 밖에는 실수로 끊지 않도록 메뉴를 연다.
+    private func iconClick(_ clicks: Int) -> IconClick {
+        .action(phase: model.status.phase, configured: model.profile != nil, installed: Installer.ready, clicks: clicks)
+    }
+
+    /// 왼쪽 클릭은 스위치처럼 켜고 끈다. 오른쪽 클릭은 메뉴를 연다.
     @objc private func clicked() {
         let e = NSApp.currentEvent
         // 말풍선이 열려 있을 때 아이콘을 누르면 닫기만 한다.
         if bubble.isShown { bubble.close(); return }
         let wantsMenu = e?.type == .rightMouseUp || e?.modifierFlags.contains(.control) == true
-        if !wantsMenu, model.status.phase == .disconnected, model.problem == nil, model.profile != nil { model.connect() } else { showMenu() }
+        if wantsMenu { return showMenu() }
+        switch iconClick(e?.clickCount ?? 1) {
+        case .connect:
+            model.connect()
+            // Keychain처럼 바로 실패하면 원인을 보여 준다.
+            if model.status.phase == .disconnected, model.problem != nil { showMenu() }
+        case .settings: showSettings(fromIcon: true)
+        case .disconnect: model.disconnect()
+        case .menu: showMenu()
+        case .none: break
+        }
     }
 
     private func showMenu() {

@@ -2,6 +2,31 @@ import AppKit
 import SwiftUI
 import UserNotifications
 
+/// 메뉴바 아이콘을 왼쪽 클릭했을 때 할 일
+enum IconClick: Equatable {
+    case connect, disconnect, settings, menu, none
+
+    static func action(phase: Phase, configured: Bool, installed: Bool, clicks: Int) -> IconClick {
+        // 두 번 누르기의 두 번째 클릭이 방금 한 일을 되돌리지 않게 한다.
+        if clicks > 1 { return .none }
+        return switch phase {
+        case .connected, .connecting: .disconnect
+        case .disconnecting: .none
+        // 도우미가 없으면 메뉴에서 설치하게 한다.
+        case .disconnected: !installed ? .menu : configured ? .connect : .settings
+        }
+    }
+    var hint: String {
+        switch self {
+        case .connect: "누르면 연결합니다"
+        case .disconnect: "누르면 연결을 해제합니다"
+        case .settings: "누르면 설정을 엽니다"
+        case .menu: "누르면 메뉴를 엽니다"
+        case .none: "해제하는 중입니다"
+        }
+    }
+}
+
 @MainActor final class AppModel: ObservableObject {
     @Published private(set) var status = VPNStatus()
     @Published private(set) var problem: String?

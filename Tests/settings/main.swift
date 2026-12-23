@@ -43,6 +43,19 @@ MainActor.assumeIsolated {
     hold?(); ok("화면 갱신이 적고 입력값이 그대로", changes <= 5 && f.host == "vpn.example.test" && f.password == "pass" && f.question != nil); c.cancel()
 }
 
+// 메뉴바 아이콘 왼쪽 클릭
+func click(_ p: Phase, configured: Bool = true, installed: Bool = true, clicks: Int = 1) -> IconClick { IconClick.action(phase: p, configured: configured, installed: installed, clicks: clicks) }
+ok("아이콘을 누르면 연결하고, 연결돼 있거나 연결 중이면 해제", click(.disconnected) == .connect && click(.connected) == .disconnect && click(.connecting) == .disconnect)
+ok("해제 중의 클릭과 두 번째 클릭은 무시", click(.disconnecting) == .none && [Phase.disconnected, .connecting, .connected].allSatisfy { click($0, clicks: 2) == .none })
+ok("접속 정보가 없으면 설정, 도우미가 없으면 메뉴", click(.disconnected, configured: false) == .settings && click(.disconnected, installed: false) == .menu)
+let now = Date()
+ok("위젯도 같은 방향으로 동작", [Phase.disconnected, .connecting, .connected].allSatisfy { p in
+    [false, true].allSatisfy { problem in
+        let w = WidgetState.action(for: WidgetState(phase: p, hasProblem: problem, configured: true, updatedAt: now, token: "").display(now: now))
+        return (w == .connect) == (click(p) == .connect) && (w == .disconnect) == (click(p) == .disconnect)
+    }
+})
+
 // 말풍선 위치와 닫기
 let screen = CGRect(x: 0, y: 0, width: 1512, height: 982), notch: ClosedRange<CGFloat> = 663...848
 func usable(_ x: CGFloat, y: CGFloat = 949, on: Bool = true, notch n: ClosedRange<CGFloat>? = notch) -> Bool { Bubble.isUsable(icon: .init(x: x, y: y, width: 30, height: 33), onScreen: on, screen: screen, notch: n) }
