@@ -3,7 +3,7 @@ import Foundation
 import Security
 
 // 업데이트 서명 도구. 개인키는 이 Mac의 Keychain에만 두고 출력하지 않는다.
-// 사용법: release-tool keygen | export | import | public | sign <zip> <version> <build> <cdhash> <minOS> <출력 latest.json>
+// 사용법: release-tool keygen | export | import | public | sign <zip> <version> <build> <cdhash> <minOS> <출력 latest.json> | verify <latest.json> <zip>
 let query: [CFString: Any] = [kSecClass: kSecClassGenericPassword, kSecAttrService: "com.levervpn.update-signing", kSecAttrAccount: "ed25519"]
 func die(_ m: String) -> Never { fputs("[중단] \(m)\n", stderr); exit(1) }
 
@@ -56,5 +56,18 @@ case "sign" where a.count == 8:
     // 앱과 같은 방법으로 다시 읽어 확인한 뒤 저장한다.
     guard (try? UpdateVerifier.info(out, key: k.publicKey.rawRepresentation, installedBuild: 0, os: .init(majorVersion: 999, minorVersion: 0, patchVersion: 0))) == info else { die("만든 업데이트 정보가 올바르지 않습니다.") }
     try out.write(to: URL(fileURLWithPath: a[7]))
+case "verify" where a.count == 4:
+    // 앱에 넣은 공개키만으로 확인한다. Keychain을 읽지 않는다.
+    #if TESTING
+    let key = Data(base64Encoded: ProcessInfo.processInfo.environment["LEVER_TEST_PUBLIC"]!)!
+    #else
+    let key = UpdateConfig.publicKey
+    #endif
+    guard let e = FileManager.default.contents(atPath: a[2]), let z = FileManager.default.contents(atPath: a[3]) else { die("파일을 읽지 못했습니다.") }
+    do {
+        let i = try UpdateVerifier.info(e, key: key, installedBuild: 0); try UpdateVerifier.check(archive: z, i)
+        guard i.file == (a[3] as NSString).lastPathComponent else { throw UpdateError.badInfo }
+        print("서명과 파일 확인: LeverVPN \(i.version) (빌드 \(i.build)), macOS \(i.minOS) 이상")
+    } catch { die((error as? UpdateError)?.message ?? "확인하지 못했습니다.") }
 default: die("사용법: release-tool keygen | export | import | public | sign <zip> <version> <build> <cdhash> <minOS> <출력>")
 }

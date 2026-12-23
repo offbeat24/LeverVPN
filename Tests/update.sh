@@ -31,6 +31,8 @@ P
 python3 $W/server.py $W/srv $W/port $W/requests & server=$!
 trap 'kill $server 2>/dev/null; rm -rf $W' EXIT
 until_ '[[ -s $W/port ]]'; U=http://127.0.0.1:$(<$W/port)
+ok "배포 확인 도구가 정상 파일을 통과시킴" 'LEVER_TEST_PUBLIC=$pub $T/release-tool verify $W/srv/good/latest.json $W/srv/good/LeverVPN-1.1.zip >/dev/null'
+ok "배포 확인 도구가 위조와 변조를 거부" '! LEVER_TEST_PUBLIC=$pub $T/release-tool verify $W/srv/forged/latest.json $W/srv/forged/LeverVPN-1.1.zip 2>/dev/null && ! LEVER_TEST_PUBLIC=$pub $T/release-tool verify $W/srv/tampered/latest.json $W/srv/tampered/LeverVPN-1.1.zip 2>/dev/null'
 get() { $T/update $U/$1/latest.json ${3:-$pub} ${2:-10} $4 }
 ok "위조한 서명 거부" '[[ $(get forged) == badSignature ]]'
 ok "변조한 파일 거부" '[[ $(get tampered) == badArchive ]]'
